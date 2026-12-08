@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REGISTRO DE VENTAS — Web + Firebase + Make + Gemini</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Firebase Compat SDK (funciona tanto en localhost/Hosting como al abrir index.html directo) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🍊</div>
+        <div>
+          <span class="brand-tag">Práctica Full-Stack</span>
+          <h1 class="brand-title">REGISTRO DE VENTAS</h1>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Navegación principal">
+        <button class="nav-item active" data-section="nuevo-pedido" type="button">
+          <span class="nav-icon">📝</span>
+          <span>Nuevo Pedido</span>
+        </button>
+        <button class="nav-item" data-section="pedidos" type="button">
+          <span class="nav-icon">📋</span>
+          <span>Pedidos Procesados</span>
+          <span class="nav-badge" id="nav-orders-count">10</span>
+        </button>
+        <button class="nav-item" data-section="productos" type="button">
+          <span class="nav-icon">🧃</span>
+          <span>Catálogo y Stock</span>
+          <span class="nav-badge subtle">14</span>
+        </button>
+        <button class="nav-item" data-section="clientes" type="button">
+          <span class="nav-icon">👥</span>
+          <span>Clientes</span>
+          <span class="nav-badge subtle">50</span>
+        </button>
+        <button class="nav-item" data-section="gemini" type="button">
+          <span class="nav-icon">✨</span>
+          <span>Gemini &amp; Notebook</span>
+        </button>
+        <button class="nav-item" data-section="conexiones" type="button">
+          <span class="nav-icon">🔌</span>
+          <span>Firebase &amp; Make</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="stack-status-card">
+          <div class="stack-row">
+            <span class="dot-status" id="dot-firebase"></span>
+            <span>Firebase: <strong id="status-firebase-label">Local</strong></span>
+          </div>
+          <div class="stack-row">
+            <span class="dot-status live" id="dot-make"></span>
+            <span>Make: <strong id="status-make-label">Configurado</strong></span>
+          </div>
+          <div class="stack-row">
+            <span class="dot-status" id="dot-notebook"></span>
+            <span>Notebook: <strong id="status-notebook-label">Sin enlace</strong></span>
+          </div>
+          <button class="btn-link" data-jump="conexiones" type="button">
+            Configurar integraciones →
+          </button>
+        </div>
+        <button class="btn-reset" id="btn-reset-data" type="button">
+          Restablecer datos Excel
+        </button>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Abrir menú">
+            ☰
+          </button>
+          <div>
+            <h2 id="page-title">Registro de Nuevo Pedido</h2>
+            <p id="page-subtitle">
+              Envía pedidos a Make (el cerebro), analiza alertas con Gemini y sincroniza con Firebase.
+            </p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="pill-info" id="top-storage-pill">
+            Modo: Local + Webhook Make
+          </span>
+        </div>
+      </header>
+
+      <!-- Tarjetas KPI -->
+      <section class="kpi-grid" aria-label="Resumen general">
+        <article class="kpi-card">
+          <span class="kpi-label">Pedidos Procesados</span>
+          <strong class="kpi-value" id="kpi-total">0</strong>
+          <span class="kpi-foot">Historial + nuevos envíos</span>
+        </article>
+        <article class="kpi-card kpi-ok">
+          <span class="kpi-label">Estado OK</span>
+          <strong class="kpi-value" id="kpi-ok">0</strong>
+          <span class="kpi-foot">Aprobados sin alertas</span>
+        </article>
+        <article class="kpi-card kpi-fail">
+          <span class="kpi-label">Alertas F</span>
+          <strong class="kpi-value" id="kpi-f">0</strong>
+          <span class="kpi-foot">Revisados por Gemini / Make</span>
+        </article>
+        <article class="kpi-card kpi-revenue">
+          <span class="kpi-label">Ventas Válidas (OK)</span>
+          <strong class="kpi-value" id="kpi-revenue">Bs 0</strong>
+          <span class="kpi-foot">Monto total confirmado</span>
+        </article>
+      </section>
+
+      <main class="content-area">
+        <!-- SECCIÓN 1: NUEVO PEDIDO -->
+        <section class="view-section active" id="section-nuevo-pedido">
+          <div class="order-layout">
+            <div class="card form-card">
+              <div class="card-header">
+                <div>
+                  <h3>Formulario de Pedido</h3>
+                  <p>Clientes y productos reales de <code>TRABAJO FINAL.xlsx</code>.</p>
+                </div>
+                <label class="toggle-manual">
+                  <input type="checkbox" id="toggle-manual-mode" />
+                  <span>Código manual</span>
+                </label>
+              </div>
+
+              <form id="order-form" novalidate>
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="order-date">Fecha del pedido</label>
+                    <input type="date" id="order-date" required />
+                  </div>
+                  <div class="form-field">
+                    <label for="order-quantity">Cantidad (unidades)</label>
+                    <input type="number" id="order-quantity" min="1" step="1" value="25" required />
+                  </div>
+                </div>
+
+                <div class="form-field" id="client-select-wrap">
+                  <label for="order-client">Cliente (CLIENTES)</label>
+                  <select id="order-client" required></select>
+                </div>
+                <div class="form-field hidden" id="client-manual-wrap">
+                  <label for="order-client-manual">Código de cliente (manual)</label>
+                  <input type="text" id="order-client-manual" placeholder="Ej. CLI-001 o CLI-999" />
+                </div>
+
+                <div class="form-field" id="product-select-wrap">
+                  <label for="order-product">Producto (PRODUCTOS)</label>
+                  <select id="order-product" required></select>
+                </div>
+                <div class="form-field hidden" id="product-manual-wrap">
+                  <label for="order-product-manual">ID de producto (manual)</label>
+                  <input type="text" id="order-product-manual" placeholder="Ej. PRD-002 o PRD-006" />
+                </div>
+
+                <div class="form-field">
+                  <label for="webhook-url-input">Webhook de Make (Cerebro de la página)</label>
+                  <input type="url" id="webhook-url-input" value="https://make.com" required />
+                </div>
+
+                <div class="validation-preview" id="validation-preview">
+                  <div class="preview-row">
+                    <span>Cliente:</span>
+                    <strong id="preview-client-info">—</strong>
+                  </div>
+                  <div class="preview-row">
+                    <span>Precio unitario / Stock:</span>
+                    <strong id="preview-product-info">—</strong>
+                  </div>
+                  <div class="preview-row">
+                    <span>Total estimado:</span>
+                    <strong id="preview-total">Bs 0.00</strong>
+                  </div>
+                  <div class="preview-status" id="preview-status-box">
+                    <span class="badge badge-ok">OK</span>
+                    <span id="preview-status-text">Pedido listo para enviarse.</span>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn-primary" id="btn-submit-order">
+                    <span class="btn-spinner hidden" id="submit-spinner"></span>
+                    <span>Enviar a Make + Firebase</span>
+                  </button>
+                  <button type="button" class="btn-secondary" id="btn-test-alert">
+                    Probar Alerta F (CLI-003 + PRD-006)
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Panel derecho -->
+            <div class="side-panels">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3>Respuesta de Make &amp; Alerta Gemini</h3>
+                    <p>El cerebro procesa el pedido y devuelve su diagnóstico.</p>
+                  </div>
+                  <span class="badge badge-neutral" id="webhook-badge">En espera</span>
+                </div>
+                <div class="webhook-feedback" id="webhook-feedback">
+                  Envía un pedido para disparar el Webhook de Make, consultar la alerta Gemini y guardar el resultado en
+                  Firebase / tabla local.
+                </div>
+                <div class="gemini-callout hidden" id="last-gemini-box">
+                  <div class="gemini-callout-head">
+                    <span>✨ Diagnóstico Gemini</span>
+                  </div>
+                  <p id="last-gemini-text"></p>
+                </div>
+                <div class="json-viewer-wrap">
+                  <div class="json-viewer-head">
+                    <span>JSON enviado a Make</span>
+                    <button class="btn-link" id="btn-copy-json" type="button">Copiar</button>
+                  </div>
+                  <pre class="json-viewer" id="json-preview">{
+  "estado": "Esperando nuevo pedido..."
+}</pre>
+                </div>
+              </div>
+
+              <div class="card compact-table-card">
+                <div class="card-header">
+                  <div>
+                    <h3>Pedidos Recientes</h3>
+                    <p>Últimos 5 registros procesados.</p>
+                  </div>
+                  <button class="btn-link" data-jump="pedidos" type="button">Ver todos →</button>
+                </div>
+                <div class="table-scroll">
+                  <table class="data-table compact">
+                    <thead>
+                      <tr>
+                        <th>Orden</th>
+                        <th>Cliente</th>
+                        <th>Producto</th>
+                        <th>Cant.</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody id="recent-orders-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECCIÓN 2: PEDIDOS PROCESADOS -->
+        <section class="view-section" id="section-pedidos">
+          <div class="card">
+            <div class="card-header toolbar">
+              <div>
+                <h3>Tabla de Pedidos Procesados</h3>
+                <p>Registros de <code>RESPUESTA</code>, envíos a Make y documentos sincronizados con Firestore.</p>
+              </div>
+              <div class="toolbar-controls">
+                <input type="search" id="search-orders" class="search-input"
+                  placeholder="Buscar orden, cliente, producto..." />
+                <div class="filter-pills" role="group" aria-label="Filtrar por estado">
+                  <button class="filter-btn active" data-filter="ALL" type="button">Todos</button>
+                  <button class="filter-btn" data-filter="OK" type="button">Solo OK</button>
+                  <button class="filter-btn" data-filter="F" type="button">Solo F</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Orden</th>
+                    <th>Fecha</th>
+                    <th>Cliente</th>
+                    <th>Ubicación / Tipo</th>
+                    <th>Producto</th>
+                    <th>Cant.</th>
+                    <th>Total</th>
+                    <th>Estado</th>
+                    <th>Make / Alerta Gemini</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECCIÓN 3: PRODUCTOS -->
+        <section class="view-section" id="section-productos">
+          <div class="card">
+            <div class="card-header toolbar">
+              <div>
+                <h3>Catálogo de Jugos y Stock Disponible</h3>
+                <p>Datos reales de la hoja <code>PRODUCTOS</code>.</p>
+              </div>
+              <input type="search" id="search-products" class="search-input" placeholder="Filtrar jugo o ID..." />
+            </div>
+            <div class="products-grid" id="products-grid"></div>
+          </div>
+        </section>
+
+        <!-- SECCIÓN 4: CLIENTES -->
+        <section class="view-section" id="section-clientes">
+          <div class="card">
+            <div class="card-header toolbar">
+              <div>
+                <h3>Directorio de Clientes</h3>
+                <p>50 clientes registrados en la hoja <code>CLIENTES</code>.</p>
+              </div>
+              <div class="toolbar-controls">
+                <input type="search" id="search-clients" class="search-input"
+                  placeholder="Buscar código o departamento..." />
+                <select id="filter-client-type" class="select-compact">
+                  <option value="ALL">Todos los tipos</option>
+                  <option value="Antiguo">Antiguo</option>
+                  <option value="Nuevo">Nuevo</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código Cliente</th>
+                    <th>Ubicación (Departamento)</th>
+                    <th>Tipo de Cliente</th>
+                    <th>Acción rápida</th>
+                  </tr>
+                </thead>
+                <tbody id="clients-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECCIÓN 5: GEMINI & NOTEBOOKLM -->
+        <section class="view-section" id="section-gemini">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>📓 Tu Gemini Notebook / NotebookLM</h3>
+                  <p>Vincula tu cuaderno de conocimiento con reglas del negocio o apuntes de tu práctica.</p>
+                </div>
+                <span class="badge badge-neutral" id="notebook-badge">Sin enlace</span>
+              </div>
+
+              <div class="form-field">
+                <label for="notebook-url-input">URL de tu NotebookLM / Gemini</label>
+                <input type="url" id="notebook-url-input" placeholder="https://notebooklm.google.com/notebook/..." />
+              </div>
+
+              <div class="form-field">
+                <label for="notebook-notes-input">Notas o reglas clave del cuaderno (resumen para la web)</label>
+                <textarea id="notebook-notes-input" rows="4"
+                  placeholder="Ej. Si cantidad > stock o ubicación vacía => estado F y revisión humana con Gemini."></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" class="btn-primary" id="btn-save-notebook">
+                  Guardar Notebook
+                </button>
+                <a href="https://notebooklm.google.com/" target="_blank" rel="noopener noreferrer"
+                  class="btn-secondary link-btn" id="btn-open-notebook">
+                  Abrir Notebook ↗
+                </a>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>✨ Asistente Gemini sobre tus Datos</h3>
+                  <p>Consulta stock crítico, alertas F o usa tu API Key de Gemini (opcional).</p>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="gemini-apikey-input">Gemini API Key (opcional, solo para pruebas locales)</label>
+                <input type="password" id="gemini-apikey-input"
+                  placeholder="AIza... (si lo dejas vacío usa el analizador local)" />
+              </div>
+
+              <div class="chat-box" id="gemini-chat-box"></div>
+
+              <div class="quick-prompts">
+                <button type="button" class="chip-btn" data-prompt="¿Qué productos tienen stock crítico o agotado?">
+                  Stock crítico
+                </button>
+                <button type="button" class="chip-btn" data-prompt="Resume las alertas F actuales">
+                  Resumen alertas F
+                </button>
+                <button type="button" class="chip-btn" data-prompt="¿Cuál es el jugo más vendido?">
+                  Jugo más vendido
+                </button>
+              </div>
+
+              <form id="gemini-chat-form" class="chat-input-row">
+                <input type="text" id="gemini-question-input"
+                  placeholder="Pregunta sobre pedidos, clientes, stock o alertas..." required />
+                <button type="submit" class="btn-primary btn-compact">Consultar</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECCIÓN 6: CONEXIONES FIREBASE & MAKE -->
+        <section class="view-section" id="section-conexiones">
+          <div class="card architecture-card">
+            <div class="card-header">
+              <div>
+                <h3>Arquitectura de tu Práctica: Web + Make + Gemini + Firebase</h3>
+                <p>Cómo se comunican todas las piezas que estás trabajando.</p>
+              </div>
+            </div>
+            <div class="arch-flow">
+              <div class="arch-node">
+                <span class="arch-step">1. Frontend Web</span>
+                <strong>HTML + CSS + JS</strong>
+                <p>Captura el pedido y lo muestra en tiempo real (Firebase Hosting).</p>
+              </div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node highlight">
+                <span class="arch-step">2. El Cerebro</span>
+                <strong>Make (Webhook)</strong>
+                <p>Recibe JSON, valida reglas, llama a Gemini y devuelve <code>OK</code> o <code>F</code>.</p>
+              </div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node">
+                <span class="arch-step">3. Inteligencia</span>
+                <strong>Gemini + Notebook</strong>
+                <p>Redacta <code>ALERTA GEMINI</code> cuando falta stock o cliente.</p>
+              </div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node">
+                <span class="arch-step">4. Base de Datos</span>
+                <strong>Cloud Firestore</strong>
+                <p>Guarda pedidos y actualiza la tabla al instante en la web.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col-grid" style="margin-top: 20px;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>🔥 Conexión con Firebase (Firestore)</h3>
+                  <p>Pega el objeto <code>firebaseConfig</code> de tu consola de Firebase.</p>
+                </div>
+                <span class="badge badge-neutral" id="firebase-conn-badge">No conectado</span>
+              </div>
+
+              <div class="form-field">
+                <label for="firebase-config-input">firebaseConfig (JSON)</label>
+                <textarea id="firebase-config-input" rows="8" placeholder='{
+  "apiKey": "TU_API_KEY",
+  "authDomain": "tu-proyecto.firebaseapp.com",
+  "projectId": "tu-proyecto",
+  "storageBucket": "tu-proyecto.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" class="btn-primary" id="btn-connect-firebase">
+                  Conectar Firebase Firestore
+                </button>
+                <button type="button" class="btn-secondary" id="btn-seed-firestore">
+                  Subir datos iniciales a Firestore
+                </button>
+                <button type="button" class="btn-secondary" id="btn-disconnect-firebase">
+                  Desconectar
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>⚙️ Contrato JSON para tu Escenario en Make</h3>
+                  <p>Configura el módulo <strong>Webhook Response</strong> en Make con este formato.</p>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="make-url-config">URL del Custom Webhook de Make</label>
+                <input type="url" id="make-url-config" placeholder="https://hook.us1.make.com/..." />
+              </div>
+              <button type="button" class="btn-primary" id="btn-save-make-url" style="margin-bottom: 14px;">
+                Guardar URL de Make
+              </button>
+
+              <div class="json-viewer-wrap">
+                <div class="json-viewer-head">
+                  <span>Respuesta recomendada desde Make (Webhook Response)</span>
+                </div>
+                <pre class="json-viewer">{
+  "numero_orden": "ORD-12",
+  "estado_alerta": "F",
+  "alerta_gemini": "Stock insuficiente detectado por Gemini. Pedido retenido.",
+  "guardado_en": "Firestore + Google Sheets"
+}</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+
+</html>
